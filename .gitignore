@@ -1,0 +1,17 @@
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# HyperExecute CLI binary and generated files
+hyperexecute.exe
+hyperexecute-cli.log
+.hyperexecute/
+.updatedhyperexecute.yaml
+
+# Local trace archives
+*-trace.zip

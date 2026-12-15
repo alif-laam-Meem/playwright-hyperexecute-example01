@@ -1,0 +1,48 @@
+version: 0.1
+globalTimeout: 90
+testSuiteTimeout: 90
+testSuiteStep: 90
+
+# runson can be linux, mac, win
+runson: win
+
+autosplit: true
+
+concurrency: 2
+
+env:
+  CI: "true"
+  # Run tests on LambdaTest cloud browsers (see lambdatest.fixture.ts).
+  # HyperExecute provides LT_USERNAME / LT_ACCESS_KEY from the CLI --user/--key.
+  LT_CLOUD: "true"
+  LT_BUILD_NAME: "playwright_proj_01-hyperexecute"
+
+pre:
+  - npm ci
+
+runtime:
+  language: node
+  version: '22'
+
+cacheKey: '{{ checksum "package-lock.json" }}'
+
+cacheDirectories:
+  - node_modules
+
+testDiscovery:
+  type: raw
+  mode: dynamic
+  command: node discover-tests.js
+
+testRunnerCommand: npx playwright test $test
+
+jobLabel: ['playwright', 'Local-Playwright', 'Windows', 'autosplit']
+
+retryOnFailure: false
+#maxRetries: 1
+
+report: true
+partialReports:
+  frameworkName: playwright
+  location: playwright-report
+  type: html
