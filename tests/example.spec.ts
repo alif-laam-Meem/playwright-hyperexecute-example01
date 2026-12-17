@@ -18,7 +18,7 @@
 // });
 
 
-import { test, expect } from '../lambdatest.fixture';
+import { test, expect } from '../fixtures/lambdatest.fixture';
 
 test.describe('Playwright documentation', () => {
   test.beforeEach(async ({ page }) => {

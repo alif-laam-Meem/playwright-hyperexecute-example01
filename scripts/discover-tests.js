@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const testDir = path.join(__dirname, 'tests');
+const testDir = path.join(__dirname, '..', 'tests');
 for (const file of fs.readdirSync(testDir)) {
   if (file.endsWith('.spec.ts')) console.log(`tests/${file}`);
 }
