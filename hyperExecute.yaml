@@ -12,7 +12,7 @@ concurrency: 2
 
 env:
   CI: "true"
-  # Run tests on LambdaTest cloud browsers (see lambdatest.fixture.ts).
+  # Run tests on LambdaTest cloud browsers (see fixtures/lambdatest.fixture.ts).
   # HyperExecute provides LT_USERNAME / LT_ACCESS_KEY from the CLI --user/--key.
   LT_CLOUD: "true"
   LT_BUILD_NAME: "playwright_proj_01-hyperexecute"
@@ -32,7 +32,7 @@ cacheDirectories:
 testDiscovery:
   type: raw
   mode: dynamic
-  command: node discover-tests.js
+  command: node scripts/discover-tests.js
 
 testRunnerCommand: npx playwright test $test
 

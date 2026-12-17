@@ -1,5 +1,5 @@
 import { type Locator } from '@playwright/test';
-import { test, expect } from '../lambdatest.fixture';
+import { test, expect } from '../fixtures/lambdatest.fixture';
 
 test.describe('Amazon Search', () => {
   
