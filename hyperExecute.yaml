@@ -36,7 +36,7 @@ testDiscovery:
 
 testRunnerCommand: npx playwright test $test
 
-jobLabel: ['playwright', 'ServiceNow-RCA-Playwright', 'Windows', 'autosplit']
+jobLabel: ['playwright', 'ServiceNow Triage RCA', 'Windows', 'autosplit']
 
 retryOnFailure: false
 #maxRetries: 1
