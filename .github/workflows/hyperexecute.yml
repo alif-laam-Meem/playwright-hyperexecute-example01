@@ -68,7 +68,7 @@ jobs:
             '{sn_run_sys_id:$sn_run_sys_id, job_id:$job_id, status:$status, gh_run_id:$gh_run_id, gh_run_url:$gh_run_url, commit:$commit, trigger:$trigger}')
           curl -sS --fail-with-body -u "$SN_USER:$SN_PASSWORD" \
             -H "Content-Type: application/json" -H "Accept: application/json" \
-            -X POST "https://${SN_INSTANCE}.service-now.com/api/x_2360694_agenti_0/hyperexecute/callback" \
+            -X POST "https://${SN_INSTANCE}.service-now.com/api/x_2362814_agenti_0/hyperexecute/callback" \
             -d "$payload"
 
       - name: Fail the job if HyperExecute failed
