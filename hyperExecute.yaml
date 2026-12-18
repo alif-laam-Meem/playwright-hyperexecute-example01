@@ -8,7 +8,7 @@ runson: win
 
 autosplit: true
 
-concurrency: 2
+concurrency: 5
 
 env:
   CI: "true"
@@ -36,7 +36,7 @@ testDiscovery:
 
 testRunnerCommand: npx playwright test $test
 
-jobLabel: ['playwright', 'Local-Playwright', 'Windows', 'autosplit']
+jobLabel: ['playwright', 'ServiceNow-RCA-Playwright', 'Windows', 'autosplit']
 
 retryOnFailure: false
 #maxRetries: 1
