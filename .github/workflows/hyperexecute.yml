@@ -1,0 +1,76 @@
+name: HyperExecute (ServiceNow STLC triage)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sn_run_sys_id:
+        description: "ServiceNow stlc_run sys_id (optional)"
+        required: false
+        default: ""
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  hyperexecute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out this repository only
+        uses: actions/checkout@v4
+
+      - name: Verify ServiceNow-Triage-RCA label is in jobLabel
+        run: |
+          grep -E "^jobLabel:.*'ServiceNow-Triage-RCA'" hyperExecute.yaml \
+            || { echo "::error::hyperExecute.yaml jobLabel must contain 'ServiceNow-Triage-RCA'"; exit 1; }
+
+      - name: Download HyperExecute CLI
+        run: |
+          curl -fsSL -o hyperexecute https://downloads.lambdatest.com/hyperexecute/linux/hyperexecute
+          chmod +x hyperexecute
+
+      - name: Run tests on HyperExecute
+        id: he
+        env:
+          LT_USERNAME: ${{ secrets.LT_USERNAME }}
+          LT_ACCESS_KEY: ${{ secrets.LT_ACCESS_KEY }}
+        run: |
+          set +e
+          ./hyperexecute --user "$LT_USERNAME" --key "$LT_ACCESS_KEY" --config hyperExecute.yaml 2>&1 | tee hyperexecute-cli.log
+          code=${PIPESTATUS[0]}
+          set -e
+          job_id=$(grep -oE 'jobId=[0-9a-fA-F-]{36}' hyperexecute-cli.log | head -1 | cut -d= -f2)
+          if [ "$code" -eq 0 ]; then status=passed; else status=failed; fi
+          echo "job_id=$job_id" >> "$GITHUB_OUTPUT"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          echo "HyperExecute jobId=$job_id status=$status exit=$code"
+
+      - name: Notify ServiceNow
+        if: always() && steps.he.outputs.job_id != ''
+        env:
+          SN_INSTANCE: ${{ secrets.SN_INSTANCE }}
+          SN_USER: ${{ secrets.SN_USER }}
+          SN_PASSWORD: ${{ secrets.SN_PASSWORD }}
+          SN_RUN_SYS_ID: ${{ github.event.inputs.sn_run_sys_id }}
+          JOB_ID: ${{ steps.he.outputs.job_id }}
+          STATUS: ${{ steps.he.outputs.status }}
+          GH_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          payload=$(jq -n \
+            --arg sn_run_sys_id "${SN_RUN_SYS_ID:-}" --arg job_id "$JOB_ID" --arg status "$STATUS" \
+            --arg gh_run_id "${{ github.run_id }}" --arg gh_run_url "$GH_RUN_URL" \
+            --arg commit "${{ github.sha }}" --arg trigger "${{ github.event_name }}" \
+            '{sn_run_sys_id:$sn_run_sys_id, job_id:$job_id, status:$status, gh_run_id:$gh_run_id, gh_run_url:$gh_run_url, commit:$commit, trigger:$trigger}')
+          curl -sS --fail-with-body -u "$SN_USER:$SN_PASSWORD" \
+            -H "Content-Type: application/json" -H "Accept: application/json" \
+            -X POST "https://${SN_INSTANCE}.service-now.com/api/x_2360694_agenti_0/hyperexecute/callback" \
+            -d "$payload"
+
+      - name: Fail the job if HyperExecute failed
+        if: always()
+        run: exit ${{ steps.he.outputs.exit_code || 1 }}
