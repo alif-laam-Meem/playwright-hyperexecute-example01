@@ -2,16 +2,61 @@
 
 Playwright Test suite that runs on [LambdaTest HyperExecute](https://www.lambdatest.com/hyperexecute). The suite is split across parallel Windows machines, and each test runs in a LambdaTest cloud Chrome browser. The same tests also run locally with a normal Playwright browser.
 
-## What's in the repo
+## Framework
 
-| Path | Purpose |
+| | |
 |---|---|
-| `tests/` | Test specs (playwright.dev docs, Amazon search, Amazon title check) |
-| `fixtures/lambdatest.fixture.ts` | Replaces Playwright's `page` with a LambdaTest cloud browser when `LT_CLOUD=true`, and reports each test's pass/fail to its LambdaTest session |
-| `hyperExecute.yaml` | HyperExecute job config: setup, caching, test discovery, autosplit, reports |
-| `scripts/discover-tests.js` | Prints one spec file per line, so HyperExecute can split the suite |
-| `playwright.config.ts` | Playwright config (Chromium project, HTML report) |
-| `.github/workflows/playwright.yml` | GitHub Actions run with a local browser |
+| Test runner | [Playwright Test](https://playwright.dev/docs/intro) (`@playwright/test` 1.65) |
+| Language | TypeScript (compiled by Playwright, so there is no `tsconfig.json`) |
+| Design pattern | Page Object Model (POM) |
+| Test setup | Custom fixture built with `test.extend()` |
+| Browsers | Local Chromium, or LambdaTest cloud Chrome on Windows 11 |
+| Execution | Local, GitHub Actions, and LambdaTest HyperExecute (autosplit) |
+| Reports | Playwright HTML report; traces when a failed test is retried |
+
+### Folder structure
+
+Each folder has one job:
+
+| Path | Layer | What it holds |
+|---|---|---|
+| `pages/` | Page objects | One class per page with its locators and actions. `amazon-home.page.ts` opens Amazon and gets past its "Check the box to continue" bot check. |
+| `fixtures/` | Fixtures | `lambdatest.fixture.ts` replaces Playwright's `page` with a LambdaTest cloud browser when `LT_CLOUD=true`, and reports each test's pass/fail to its LambdaTest session. |
+| `tests/` | Test specs | Tests written with page objects (`*-pom.spec.ts`), plus the earlier versions without them (`test-1`, `test-2`) and a playwright.dev example. |
+| `scripts/` | CI scripts | `discover-tests.js` prints one spec file per line, so HyperExecute can split the suite. Nothing in the tests imports it. |
+| `playwright.config.ts` | Config | Test folder, Chromium project, retries on CI, trace, HTML report |
+| `hyperExecute.yaml` | Config | HyperExecute job: setup, caching, test discovery, autosplit, reports |
+| `.github/workflows/playwright.yml` | CI | GitHub Actions run with a local browser |
+| `test-results/`, `playwright-report/` | Output | Created when tests run (traces, screenshots, HTML report). Not committed. |
+
+### Folders to add as the framework grows
+
+These folders aren't in the repo yet. A project with one page and no login doesn't need them. Add each one when there's real code to put in it, not ahead of time.
+
+| Folder | What it would hold | Add it when |
+|---|---|---|
+| `components/` | Reusable UI pieces that appear on many pages, such as the header, navigation menu, modals, dropdowns and footer. Page objects use them, for example `this.header = new Header(page)`. | The same part of the page (such as Amazon's search bar or cart icon) is needed in more than one page object. |
+| `helpers/` | Functions for a specific job: calling an API, creating test data, handling files, managing sessions. | Tests need to set up data or call an API, for example to empty the cart before a test. |
+| `utils/` | General-purpose code: constants, enums, custom types, small reusable functions such as formatting a price or building a random string. | The same constant or small function is copied into more than one file. |
+| `lib/` | Shared services the whole framework uses: logging, error handling, storage. | The framework needs a common logger or one way to handle and report errors. |
+| `data/` | Test data kept out of the code: JSON files, API payloads, mock responses, settings per environment (dev, staging, prod). | Tests need several sets of input (such as a list of search terms) or must run against more than one environment. |
+| `playwright/.auth/` | Saved login state (cookies and storage) from Playwright's `storageState`, so tests start already signed in instead of logging in every time. It's already listed in `.gitignore`, because it holds session data. | Tests need a signed-in user. |
+
+### How the layers work together
+
+```
+tests/test-1-pom.spec.ts     test steps and assertions
+        │ uses
+pages/amazon-home.page.ts    locators and page actions
+        │ uses the page from
+fixtures/lambdatest.fixture  local browser, or LambdaTest cloud browser
+```
+
+- **Tests don't depend on how a page is built.** A test calls `amazon.goto()` and uses `amazon.searchBox`. If Amazon's page changes, only the page object needs updating.
+- **Tests don't depend on where the browser runs.** Tests import `test` from the fixture, so the same spec runs locally or in the cloud. Only the `LT_CLOUD` setting changes.
+- **Every test starts clean.** Each test gets a new browser from the fixture, and `beforeEach` opens the page again.
+- **Unexpected screens are handled in one place.** The page object registers `page.addLocatorHandler`, so Amazon's bot check is cleared whenever it appears during a test, not only at the start.
+- **Locators use roles and labels** (`getByRole`, `getByText`), as Playwright recommends, instead of CSS selectors.
 
 ## Prerequisites
 
@@ -68,24 +113,26 @@ On Windows, use `hyperexecute.exe`. The CLI uploads the project and prints a lin
 
 1. **Pre steps:** `npm ci` installs dependencies. `node_modules` is cached using `package-lock.json` as the key, so later runs are faster.
 2. **Test discovery:** `node scripts/discover-tests.js` lists the `tests/*.spec.ts` files.
-3. **Autosplit:** the files are shared out across `concurrency: 2` Windows machines. Each file runs with `npx playwright test $test`.
+3. **Autosplit:** the files are shared out across `concurrency: 5` Windows machines. Each file runs with `npx playwright test $test`.
 4. **Cloud browser:** `LT_CLOUD=true` (set in the YAML `env`) makes `fixtures/lambdatest.fixture.ts` connect each test to a LambdaTest Chrome browser. The test result is sent to that session, so each scenario shows as passed or failed in HyperExecute.
 5. **Report:** the Playwright HTML report in `playwright-report/` is attached to the job.
 
 ## Writing new tests
 
-Import `test` and `expect` from the fixture, not from `@playwright/test`. That way the test can run in the cloud:
+Import `test` and `expect` from the fixture, not from `@playwright/test`. That way the test can run in the cloud. Use a page object for the page instead of putting locators in the test:
 
 ```ts
 import { test, expect } from '../fixtures/lambdatest.fixture';
+import { AmazonHomePage } from '../pages/amazon-home.page';
 
-test('example', async ({ page }) => {
-  await page.goto('https://example.com/');
-  await expect(page).toHaveTitle(/Example/);
+test('Amazon title', async ({ page }) => {
+  await new AmazonHomePage(page).goto();
+  await expect(page).toHaveTitle(/Amazon/);
 });
 ```
 
-Name new files `*.spec.ts` inside `tests/` so test discovery finds them.
+- Name new files `*.spec.ts` inside `tests/` so test discovery finds them.
+- For a new page, add a class in `pages/` named `<page-name>.page.ts`. Put its locators in the constructor and its actions in methods. Keep assertions in the tests.
 
 ## Configuration
 
